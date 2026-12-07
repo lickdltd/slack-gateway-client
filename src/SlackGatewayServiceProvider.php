@@ -7,6 +7,7 @@ namespace Lickd\SlackGatewayClient;
 use Aws\Sqs\SqsClient;
 use Illuminate\Support\ServiceProvider;
 use Lickd\SlackGatewayClient\Contracts\SlackGatewayPublisherInterface;
+use Lickd\SlackGatewayClient\Contracts\SlackGatewayReactionPublisherInterface;
 use Psr\Log\LoggerInterface;
 
 class SlackGatewayServiceProvider extends ServiceProvider
@@ -35,5 +36,6 @@ class SlackGatewayServiceProvider extends ServiceProvider
         });
 
         $this->app->alias(SlackGatewayPublisher::class, SlackGatewayPublisherInterface::class);
+        $this->app->alias(SlackGatewayPublisher::class, SlackGatewayReactionPublisherInterface::class);
     }
 }
