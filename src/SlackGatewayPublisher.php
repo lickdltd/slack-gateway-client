@@ -6,11 +6,13 @@ namespace Lickd\SlackGatewayClient;
 
 use Aws\Sqs\SqsClient;
 use Lickd\SlackGatewayClient\Contracts\SlackGatewayPublisherInterface;
+use Lickd\SlackGatewayClient\Contracts\SlackGatewayReactionPublisherInterface;
 use Lickd\SlackGatewayClient\DataTransferObjects\SlackMessageDto;
+use Lickd\SlackGatewayClient\DataTransferObjects\SlackReactionDto;
 use Lickd\SlackGatewayClient\Enums\SlackQueue;
 use Psr\Log\LoggerInterface;
 
-final class SlackGatewayPublisher implements SlackGatewayPublisherInterface
+final class SlackGatewayPublisher implements SlackGatewayPublisherInterface, SlackGatewayReactionPublisherInterface
 {
     public function __construct(
         private readonly SqsClient $sqsClient,
@@ -34,11 +36,8 @@ final class SlackGatewayPublisher implements SlackGatewayPublisherInterface
 
     public function publish(SlackMessageDto $message, SlackQueue $queue): void
     {
-        $suffix   = $this->queueSuffix !== '' ? '-' . $this->queueSuffix : '';
-        $queueUrl = rtrim($this->queueBaseUrl, '/') . '/' . $this->queuePrefix . '-' . $queue->suffix() . $suffix;
-
         $this->sqsClient->sendMessage([
-            'QueueUrl'    => $queueUrl,
+            'QueueUrl'    => $this->queueUrl($queue),
             'MessageBody' => json_encode([
                 'channel'        => $message->channel,
                 'text'           => $message->text,
@@ -59,5 +58,47 @@ final class SlackGatewayPublisher implements SlackGatewayPublisherInterface
             'source'          => $message->source,
             'idempotency_key' => $message->idempotencyKey,
         ]);
+    }
+
+    /**
+     * Messages with no `type` are posts, so a gateway that predates
+     * reactions fails this message instead of posting it.
+     */
+    public function publishReaction(SlackReactionDto $reaction, SlackQueue $queue): void
+    {
+        if ($queue === SlackQueue::FileUpload) {
+            throw new \InvalidArgumentException('Reactions cannot be published to the file upload queue.');
+        }
+
+        $this->sqsClient->sendMessage([
+            'QueueUrl'    => $this->queueUrl($queue),
+            'MessageBody' => json_encode([
+                'type'           => 'reaction',
+                'channel'        => $reaction->channel,
+                'timestamp'      => $reaction->timestamp,
+                'name'           => $reaction->name,
+                'remove'         => $reaction->remove,
+                'idempotencyKey' => $reaction->idempotencyKey,
+                'source'         => $reaction->source,
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->logger->info('Slack reaction published to SQS', [
+            'class'           => self::class,
+            'function'        => __FUNCTION__,
+            'channel'         => $reaction->channel,
+            'reaction'        => $reaction->name,
+            'remove'          => $reaction->remove,
+            'queue'           => $queue->name,
+            'source'          => $reaction->source,
+            'idempotency_key' => $reaction->idempotencyKey,
+        ]);
+    }
+
+    private function queueUrl(SlackQueue $queue): string
+    {
+        $suffix = $this->queueSuffix !== '' ? '-' . $this->queueSuffix : '';
+
+        return rtrim($this->queueBaseUrl, '/') . '/' . $this->queuePrefix . '-' . $queue->suffix() . $suffix;
     }
 }

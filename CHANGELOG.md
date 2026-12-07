@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - Unreleased
+
+### Added
+- `SlackReactionDto` and `SlackGatewayPublisher::publishReaction()` — add an emoji reaction to a message, or remove one. Published to the High, Normal or Low queue with `"type": "reaction"`. Needs a slack-gateway version that understands reactions, and the gateway's bot needs the `reactions:write` scope.
+- `SlackGatewayReactionPublisherInterface`, aliased to the publisher in the Laravel service provider and the Symfony bundle. It is a separate interface so existing implementations of `SlackGatewayPublisherInterface` are unaffected.
+
 ## [2.1.0] - 2026-06-24
 
 ### Added

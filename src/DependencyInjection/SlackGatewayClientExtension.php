@@ -6,6 +6,7 @@ namespace Lickd\SlackGatewayClient\DependencyInjection;
 
 use Aws\Sqs\SqsClient;
 use Lickd\SlackGatewayClient\Contracts\SlackGatewayPublisherInterface;
+use Lickd\SlackGatewayClient\Contracts\SlackGatewayReactionPublisherInterface;
 use Lickd\SlackGatewayClient\SlackGatewayPublisher;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -29,6 +30,9 @@ class SlackGatewayClientExtension extends Extension
             ->setPublic(false);
 
         $container->setAlias(SlackGatewayPublisherInterface::class, SlackGatewayPublisher::class)
+            ->setPublic(false);
+
+        $container->setAlias(SlackGatewayReactionPublisherInterface::class, SlackGatewayPublisher::class)
             ->setPublic(false);
     }
 }

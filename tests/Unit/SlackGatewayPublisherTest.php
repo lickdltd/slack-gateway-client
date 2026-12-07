@@ -6,6 +6,7 @@ namespace Lickd\SlackGatewayClient\Tests\Unit;
 
 use Aws\Sqs\SqsClient;
 use Lickd\SlackGatewayClient\DataTransferObjects\SlackMessageDto;
+use Lickd\SlackGatewayClient\DataTransferObjects\SlackReactionDto;
 use Lickd\SlackGatewayClient\Enums\SlackQueue;
 use Lickd\SlackGatewayClient\SlackGatewayPublisher;
 use PHPUnit\Framework\TestCase;
@@ -184,5 +185,53 @@ class SlackGatewayPublisherTest extends TestCase
         $body = json_decode($capturedArgs['MessageBody'], true);
 
         $this->assertSame('AAAAKgAAAAIAAAAAAAAAAQ', $body['taskToken']);
+    }
+
+    public function testPublishReactionSerialisesTheReaction(): void
+    {
+        $capturedArgs = null;
+
+        $sqsClient = $this->createMock(SqsClient::class);
+        $sqsClient->expects($this->once())
+            ->method('__call')
+            ->with('sendMessage', $this->callback(function ($args) use (&$capturedArgs) {
+                $capturedArgs = $args[0];
+                return true;
+            }));
+
+        $logger = $this->createMock(LoggerInterface::class);
+
+        $publisher = new SlackGatewayPublisher($sqsClient, $logger, self::QUEUE_BASE_URL, self::QUEUE_PREFIX, 'test');
+
+        $publisher->publishReaction(new SlackReactionDto(
+            channel:        'C0123456789',
+            timestamp:      '1700000000.000100',
+            name:           'eyes',
+            idempotencyKey: 'looking-1',
+            source:         'presto',
+        ), SlackQueue::Normal);
+
+        $this->assertSame(self::QUEUE_BASE_URL . '/' . self::QUEUE_PREFIX . '-normal-test', $capturedArgs['QueueUrl']);
+        $this->assertSame([
+            'type'           => 'reaction',
+            'channel'        => 'C0123456789',
+            'timestamp'      => '1700000000.000100',
+            'name'           => 'eyes',
+            'remove'         => false,
+            'idempotencyKey' => 'looking-1',
+            'source'         => 'presto',
+        ], json_decode($capturedArgs['MessageBody'], true));
+    }
+
+    public function testPublishReactionRefusesTheFileUploadQueue(): void
+    {
+        $sqsClient = $this->createMock(SqsClient::class);
+        $sqsClient->expects($this->never())->method('__call');
+
+        $publisher = new SlackGatewayPublisher($sqsClient, $this->createMock(LoggerInterface::class), self::QUEUE_BASE_URL, self::QUEUE_PREFIX);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $publisher->publishReaction(new SlackReactionDto('C0123456789', '1700000000.000100', 'eyes'), SlackQueue::FileUpload);
     }
 }

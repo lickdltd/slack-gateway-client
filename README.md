@@ -109,6 +109,33 @@ class MyService
 | `idempotencyKey` | `?string` | no | `null` |
 | `source` | `string` | no | `'unknown'` |
 
+### Reactions
+
+Add an emoji reaction to a message, or remove one, with `publishReaction()`. Type-hint `SlackGatewayReactionPublisherInterface` to inject it.
+
+```php
+use Lickd\SlackGatewayClient\DataTransferObjects\SlackReactionDto;
+
+$publisher->publishReaction(new SlackReactionDto(
+    channel:        'C0123456789',          // a channel ID, not a #name
+    timestamp:      '1700000000.000100',    // the message's ts
+    name:           'eyes',                 // emoji name without colons
+    idempotencyKey: 'looking-1700000000.000100',
+    source:         'your-service-name',
+), SlackQueue::Normal);
+```
+
+| Property | Type | Required | Default |
+|---|---|---|---|
+| `channel` | `string` | yes | — |
+| `timestamp` | `string` | yes | — |
+| `name` | `string` | yes | — |
+| `remove` | `bool` | no | `false` |
+| `idempotencyKey` | `?string` | no | `null` |
+| `source` | `string` | no | `'unknown'` |
+
+Adding a reaction that is already there, or removing one that is not, counts as done. The gateway's bot needs the `reactions:write` scope and must be able to see the channel.
+
 ### SlackQueue
 
 | Case | Derived queue name |
